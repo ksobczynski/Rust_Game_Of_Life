@@ -14,9 +14,9 @@ pub struct Grid<C: Cell> {
 }
 
 impl<C: Cell> Grid<C> {
-    fn itoxy(&self, i: usize) -> (usize, usize) {
-        (i % self.width, i / self.width)
-    }
+    // fn itoxy(&self, i: usize) -> (usize, usize) {
+    //     (i % self.width, i / self.width)
+    // }
     fn xytoi(&self, x: usize, y: usize) -> usize {
         y * self.width + x
     }

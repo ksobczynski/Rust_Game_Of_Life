@@ -22,7 +22,7 @@ impl<C: Cell> Grid<C> {
     }
     fn index(&self, x: usize, y: usize) -> Result<usize, String> {
         if x < self.width && y < self.height {
-            return Ok(y * self.width + x);
+            return Ok(self.xytoi(x, y));
         }
         Err("Parameters x or y out of bounds".to_string())
     }
@@ -53,7 +53,7 @@ impl<C: Cell> Grid<C> {
             width: w,
             height: h,
             cells: vec![C::default(); w * h],
-            buf_cells: vec![C::default(); w * h],
+            buf_cells: Vec::with_capacity(w * h),
             mode,
         }
     }

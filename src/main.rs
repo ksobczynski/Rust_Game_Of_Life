@@ -1,4 +1,5 @@
 use p1::{
+    error::Error,
     games::game_of_life,
     model::{
         grid::{EdgeMode, Grid},
@@ -44,7 +45,7 @@ use p1::{
 //     }
 // }
 
-fn main() -> Result<(), String> {
+fn main() -> Result<(), Error> {
     let mut grid = Grid::<game_of_life::LifeCell>::create_board(7, 5, EdgeMode::Dead);
     for x in 2..5 {
         grid.insert_cell(x, 2, game_of_life::LifeCell::Alive)?;

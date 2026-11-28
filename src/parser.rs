@@ -49,3 +49,208 @@ pub fn text_to_grid<C: Cell>(text: &str, mode: EdgeMode) -> Result<Grid<C>, Erro
     }
     Ok(Grid::create_from_vec(w, h, v, mode))
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::games::{
+        brians_brain::BrainCell,
+        game_of_life::LifeCell,
+        langtons_ant::{Colour, Direction, LangtonCell},
+    };
+
+    // ---------- poprawne wzorce ----------
+
+    #[test]
+    fn display_roundtrip_life() {
+        let text = ".#.\n##.\n";
+        let grid = text_to_grid::<LifeCell>(text, EdgeMode::Dead).unwrap();
+        assert_eq!(format!("{grid}"), text);
+    }
+
+    #[test]
+    fn cells_land_in_right_positions() {
+        let grid = text_to_grid::<LifeCell>(".#\n..", EdgeMode::Dead).unwrap();
+        assert_eq!(grid.read_cell(0, 0).unwrap(), &LifeCell::Dead);
+        assert_eq!(grid.read_cell(1, 0).unwrap(), &LifeCell::Alive);
+        assert_eq!(grid.read_cell(0, 1).unwrap(), &LifeCell::Dead);
+        assert_eq!(grid.read_cell(1, 1).unwrap(), &LifeCell::Dead);
+    }
+
+    #[test]
+    fn size_comes_from_text() {
+        let grid = text_to_grid::<LifeCell>("...\n...", EdgeMode::Dead).unwrap();
+        assert!(grid.read_cell(2, 1).is_ok());
+        assert!(matches!(
+            grid.read_cell(3, 0),
+            Err(Error::OutOfBounds { x: 3, y: 0 })
+        ));
+        assert!(matches!(
+            grid.read_cell(0, 2),
+            Err(Error::OutOfBounds { x: 0, y: 2 })
+        ));
+    }
+
+    #[test]
+    fn single_cell() {
+        let grid = text_to_grid::<LifeCell>("#", EdgeMode::Dead).unwrap();
+        assert_eq!(grid.read_cell(0, 0).unwrap(), &LifeCell::Alive);
+        assert!(grid.read_cell(1, 0).is_err());
+    }
+
+    #[test]
+    fn windows_line_endings() {
+        let grid = text_to_grid::<LifeCell>("#.\r\n.#\r\n", EdgeMode::Dead).unwrap();
+        assert_eq!(format!("{grid}"), "#.\n.#\n");
+    }
+
+    #[test]
+    fn all_brain_symbols() {
+        let grid = text_to_grid::<BrainCell>(".#o", EdgeMode::Dead).unwrap();
+        assert_eq!(grid.read_cell(0, 0).unwrap(), &BrainCell::Off);
+        assert_eq!(grid.read_cell(1, 0).unwrap(), &BrainCell::On);
+        assert_eq!(grid.read_cell(2, 0).unwrap(), &BrainCell::Dying);
+    }
+
+    #[test]
+    fn all_langton_symbols() {
+        use Colour::{Black, White};
+        use Direction::{Down, Left, Right, Up};
+        let text = ".#^>v<URDL";
+        let expected = [
+            LangtonCell::Empty(White),
+            LangtonCell::Empty(Black),
+            LangtonCell::Ant(White, Up),
+            LangtonCell::Ant(White, Right),
+            LangtonCell::Ant(White, Down),
+            LangtonCell::Ant(White, Left),
+            LangtonCell::Ant(Black, Up),
+            LangtonCell::Ant(Black, Right),
+            LangtonCell::Ant(Black, Down),
+            LangtonCell::Ant(Black, Left),
+        ];
+        let grid = text_to_grid::<LangtonCell>(text, EdgeMode::Dead).unwrap();
+        for (x, cell) in expected.iter().enumerate() {
+            assert_eq!(grid.read_cell(x, 0).unwrap(), cell, "kolumna {x}");
+        }
+    }
+
+    // ---------- EmptyText ----------
+
+    #[test]
+    fn empty_string_is_error() {
+        let r = text_to_grid::<LifeCell>("", EdgeMode::Dead);
+        assert!(matches!(r, Err(Error::EmptyText)));
+    }
+
+    #[test]
+    fn only_newline_is_error() {
+        let r = text_to_grid::<LifeCell>("\n", EdgeMode::Dead);
+        assert!(matches!(r, Err(Error::EmptyText)));
+    }
+
+    // ---------- DifferentWidths ----------
+
+    #[test]
+    fn shorter_second_row() {
+        let r = text_to_grid::<LifeCell>("##\n#\n", EdgeMode::Dead);
+        assert!(matches!(
+            r,
+            Err(Error::DifferentWidths {
+                w1: 2,
+                w2: 1,
+                line: 2
+            })
+        ));
+    }
+
+    #[test]
+    fn longer_later_row() {
+        let r = text_to_grid::<LifeCell>("#\n.\n##", EdgeMode::Dead);
+        assert!(matches!(
+            r,
+            Err(Error::DifferentWidths {
+                w1: 1,
+                w2: 2,
+                line: 3
+            })
+        ));
+    }
+
+    #[test]
+    fn trailing_empty_line_is_error() {
+        let r = text_to_grid::<LifeCell>("#\n\n", EdgeMode::Dead);
+        assert!(matches!(
+            r,
+            Err(Error::DifferentWidths {
+                w1: 1,
+                w2: 0,
+                line: 2
+            })
+        ));
+    }
+
+    // ---------- UnknownChar ----------
+
+    #[test]
+    fn unknown_char_position() {
+        let r = text_to_grid::<LifeCell>("..\n.x\n", EdgeMode::Dead);
+        assert!(matches!(
+            r,
+            Err(Error::UnknownChar {
+                c: 'x',
+                col: 2,
+                row: 2
+            })
+        ));
+    }
+
+    #[test]
+    fn unknown_char_first_cell() {
+        let r = text_to_grid::<LifeCell>("?.", EdgeMode::Dead);
+        assert!(matches!(
+            r,
+            Err(Error::UnknownChar {
+                c: '?',
+                col: 1,
+                row: 1
+            })
+        ));
+    }
+
+    #[test]
+    fn symbol_valid_only_for_other_automaton() {
+        assert!(text_to_grid::<BrainCell>("o", EdgeMode::Dead).is_ok());
+        let r = text_to_grid::<LifeCell>("o", EdgeMode::Dead);
+        assert!(matches!(
+            r,
+            Err(Error::UnknownChar {
+                c: 'o',
+                col: 1,
+                row: 1
+            })
+        ));
+    }
+
+    #[test]
+    fn column_counts_chars_not_bytes() {
+        let r = text_to_grid::<LifeCell>("ą.x", EdgeMode::Dead);
+        assert!(matches!(
+            r,
+            Err(Error::UnknownChar {
+                c: 'ą',
+                col: 1,
+                row: 1
+            })
+        ));
+        let r = text_to_grid::<LifeCell>("..\nąx", EdgeMode::Dead);
+        assert!(matches!(
+            r,
+            Err(Error::UnknownChar {
+                c: 'ą',
+                col: 1,
+                row: 2
+            })
+        ));
+    }
+}

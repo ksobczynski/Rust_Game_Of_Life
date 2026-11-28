@@ -73,6 +73,13 @@ pub fn build_grid<C: Cell>(
     mode: EdgeMode,
     p: f64,
 ) -> Result<Grid<C>, Error> {
+    if width == 0 || height == 0 {
+        return Err(Error::InvalidSize {
+            w: width,
+            h: height,
+        });
+    }
+
     let mut grid = Grid::create_board(width, height, mode);
     match pattern {
         Some(path) => {

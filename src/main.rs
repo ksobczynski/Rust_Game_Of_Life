@@ -9,6 +9,7 @@ use p1::{
     model::{cell::Cell, grid::EdgeMode, rule::Rule, sim::Simulation},
     parser::build_grid,
 };
+use std::num::NonZeroUsize;
 use std::{process::ExitCode, thread, time::Duration};
 
 #[derive(clap::ValueEnum, Clone)]
@@ -27,12 +28,12 @@ enum EdgeArg {
 #[command(version, about = "Automaty Komórkowe")]
 struct Args {
     /// Grid width
-    #[arg(short, long, default_value_t = 40)]
-    width: usize,
+    #[arg(short, long, default_value = "40")]
+    width: NonZeroUsize,
 
     /// Grid height
-    #[arg(short = 'H', long, default_value_t = 40)]
-    height: usize,
+    #[arg(short = 'H', long, default_value = "40")]
+    height: NonZeroUsize,
 
     /// Pattern file
     #[arg(long)]
@@ -75,8 +76,8 @@ fn run<C: Cell, R: Rule<C>>(args: &Args, rule: R) -> Result<(), Error> {
     };
     let grid = build_grid(
         args.pattern.as_deref(),
-        args.width,
-        args.height,
+        args.width.get(),
+        args.height.get(),
         mode,
         args.probability,
     )?;

@@ -15,4 +15,7 @@ pub enum Error {
 
     #[error("I/O error: {0}")]
     Io(#[from] std::io::Error),
+
+    #[error("Invalid grid size: {w}x{h}")]
+    InvalidSize { w: usize, h: usize },
 }

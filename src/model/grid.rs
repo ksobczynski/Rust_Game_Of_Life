@@ -8,8 +8,8 @@ pub enum EdgeMode {
     Wrap,
 }
 pub struct Grid<C: Cell> {
-    width: usize,
-    height: usize,
+    pub width: usize,
+    pub height: usize,
     cells: Vec<C>,
     buf_cells: Vec<C>,
     mode: EdgeMode,

@@ -1,4 +1,8 @@
+use std::path::Path;
+
 use crate::error::Error;
+use rand::random_bool;
+use rand::random_range;
 
 use crate::model::{
     cell::Cell,
@@ -48,6 +52,44 @@ pub fn text_to_grid<C: Cell>(text: &str, mode: EdgeMode) -> Result<Grid<C>, Erro
         // col_ctr = 0;
     }
     Ok(Grid::create_from_vec(w, h, v, mode))
+}
+fn generate_random<C: Cell>(width: usize, height: usize, p: f64, mode: EdgeMode) -> Grid<C> {
+    let mut v: Vec<C> = Vec::with_capacity(width * height);
+    let opts = C::posibble_cells();
+    let opts_max = opts.len();
+    for _ in 0..width * height {
+        if random_bool(p) {
+            v.push(opts[random_range(0..opts_max)].clone());
+        } else {
+            v.push(C::default());
+        }
+    }
+    Grid::create_from_vec(width, height, v, mode)
+}
+pub fn build_grid<C: Cell>(
+    pattern: Option<&Path>,
+    width: usize,
+    height: usize,
+    mode: EdgeMode,
+    p: f64,
+) -> Result<Grid<C>, Error> {
+    let mut grid = Grid::create_board(width, height, mode);
+    match pattern {
+        Some(path) => {
+            let text = std::fs::read_to_string(path)?;
+            let pat = text_to_grid(&text, mode)?;
+            grid.paste(
+                &pat,
+                width.checked_sub(pat.width).ok_or(Error::NotEnoughSpace)? / 2,
+                height
+                    .checked_sub(pat.height)
+                    .ok_or(Error::NotEnoughSpace)?
+                    / 2,
+            )?;
+            Ok(grid)
+        }
+        None => Ok(generate_random(width, height, p, mode)),
+    }
 }
 
 #[cfg(test)]

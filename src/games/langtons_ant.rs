@@ -94,6 +94,20 @@ impl Cell for LangtonCell {
         };
         Some(cell)
     }
+    fn posibble_cells() -> &'static [Self] {
+        &[
+            LangtonCell::Empty(Colour::Black),
+            LangtonCell::Empty(Colour::White),
+            LangtonCell::Ant(Colour::Black, Direction::Down),
+            LangtonCell::Ant(Colour::White, Direction::Down),
+            LangtonCell::Ant(Colour::Black, Direction::Up),
+            LangtonCell::Ant(Colour::White, Direction::Up),
+            LangtonCell::Ant(Colour::Black, Direction::Left),
+            LangtonCell::Ant(Colour::White, Direction::Left),
+            LangtonCell::Ant(Colour::Black, Direction::Right),
+            LangtonCell::Ant(Colour::White, Direction::Right),
+        ]
+    }
 }
 // mamy kolejność N E S W stąd taka kolejność i tu
 const TOWARDS_ME: [Direction; 4] = [
@@ -139,4 +153,110 @@ impl Rule<LangtonCell> for LangtonRule {
 }
 pub fn game(w: usize, h: usize, mode: EdgeMode) -> Simulation<LangtonCell, LangtonRule> {
     Simulation::new(Grid::create_board(w, h, mode), LangtonRule)
+}
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::parser::text_to_grid;
+
+    fn run(text: &str, mode: EdgeMode, steps: usize) -> String {
+        let grid = text_to_grid(text, mode).unwrap();
+        let mut sim = Simulation::new(grid, LangtonRule);
+        for _ in 0..steps {
+            sim.step();
+        }
+        format!("{}", sim.grid())
+    }
+
+    #[test]
+    fn uses_von_neumann() {
+        assert!(matches!(
+            LangtonRule.get_neighbourhood(),
+            Neighbourhood::VonNeumann
+        ));
+    }
+
+    #[test]
+    fn default_is_white_without_ant() {
+        assert_eq!(LangtonCell::default(), LangtonCell::Empty(Colour::White));
+    }
+
+    #[test]
+    fn turns_are_inverse() {
+        for d in [
+            Direction::Up,
+            Direction::Right,
+            Direction::Down,
+            Direction::Left,
+        ] {
+            assert_eq!(d.turned_right().turned_left(), d);
+            assert_eq!(
+                d.turned_right()
+                    .turned_right()
+                    .turned_right()
+                    .turned_right(),
+                d
+            );
+        }
+    }
+
+    #[test]
+    fn white_turn_right_flip_and_move() {
+        assert_eq!(run("...\n.^.\n...", EdgeMode::Dead, 1), "...\n.#>\n...\n");
+    }
+
+    #[test]
+    fn black_turn_left_flip_and_move() {
+        assert_eq!(run("...\n.U.\n...", EdgeMode::Dead, 1), "...\n<..\n...\n");
+    }
+
+    #[test]
+    fn each_direction_on_white() {
+        assert_eq!(run("...\n.>.\n...", EdgeMode::Dead, 1), "...\n.#.\n.v.\n");
+        assert_eq!(run("...\n.v.\n...", EdgeMode::Dead, 1), "...\n<#.\n...\n");
+        assert_eq!(run("...\n.<.\n...", EdgeMode::Dead, 1), ".^.\n.#.\n...\n");
+    }
+
+    #[test]
+    fn ant_arriving_on_black_keeps_cell_colour() {
+        assert_eq!(run("...\n.^#\n...", EdgeMode::Dead, 1), "...\n.#R\n...\n");
+    }
+
+    #[test]
+    fn first_four_steps_from_white() {
+        let start = ".....\n.....\n..^..\n.....\n.....";
+        let after = ".....\n.....\n..U#.\n..##.\n.....\n";
+        assert_eq!(run(start, EdgeMode::Dead, 4), after);
+    }
+
+    #[test]
+    fn ant_leaving_dead_grid_disappears() {
+        assert_eq!(run("..^", EdgeMode::Dead, 1), "..#\n");
+    }
+
+    #[test]
+    fn ant_leaving_wrap_grid_comes_back() {
+        assert_eq!(run("..^", EdgeMode::Wrap, 1), ">.#\n");
+    }
+
+    #[test]
+    fn collision_first_in_n_e_s_w_wins() {
+        let start = ".>.\n^..\n...";
+        assert_eq!(run(start, EdgeMode::Dead, 1), ".#.\n#v.\n...\n");
+    }
+
+    #[test]
+    fn ant_count_is_preserved_without_edges() {
+        let start = "......\n......\n..^...\n......\n......\n......";
+        let out = run(start, EdgeMode::Wrap, 50);
+        let ants = out.chars().filter(|c| "^>v<URDL".contains(*c)).count();
+        assert_eq!(ants, 1);
+    }
+
+    #[test]
+    fn game_creates_empty_board() {
+        let sim = game(3, 2, EdgeMode::Dead);
+        assert_eq!(sim.epochs(), 0);
+        assert_eq!(format!("{}", sim.grid()), "...\n...\n");
+    }
 }

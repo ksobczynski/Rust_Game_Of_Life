@@ -9,6 +9,10 @@ pub enum Error {
 
     #[error("cannot create an empty grid")]
     EmptyText,
+
     #[error("The grid cannot be inserted, because it doesnt fit within the existing grid")]
     NotEnoughSpace,
+
+    #[error("I/O error: {0}")]
+    Io(#[from] std::io::Error),
 }

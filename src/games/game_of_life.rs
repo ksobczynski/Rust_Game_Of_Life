@@ -1,12 +1,9 @@
-use crate::{
-    games::langtons_ant::LangtonCell,
-    model::{
-        cell::Cell,
-        grid::{EdgeMode, Grid},
-        neighbourhood::Neighbourhood,
-        rule::Rule,
-        sim::Simulation,
-    },
+use crate::model::{
+    cell::Cell,
+    grid::{EdgeMode, Grid},
+    neighbourhood::Neighbourhood,
+    rule::Rule,
+    sim::Simulation,
 };
 
 #[derive(Clone, PartialEq, Default, Debug)]

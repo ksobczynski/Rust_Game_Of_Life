@@ -39,7 +39,7 @@ pub fn text_to_grid<C: Cell>(text: &str, mode: EdgeMode) -> Result<Grid<C>, Erro
                 Some(x) => x,
                 None => {
                     return Err(Error::UnknownChar {
-                        c: c,
+                        c,
                         col: x + 1,
                         row: y + 1,
                     });

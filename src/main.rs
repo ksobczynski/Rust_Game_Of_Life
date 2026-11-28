@@ -1,17 +1,12 @@
-use clap::{Arg, Parser};
+use clap::Parser;
 use p1::{
     error::Error,
     games::{
         brians_brain::{BrainCell, BrainRule},
-        game_of_life::{self, LifeCell, LifeRule},
+        game_of_life::{LifeCell, LifeRule},
         langtons_ant::{LangtonCell, LangtonRule},
     },
-    model::{
-        cell::Cell,
-        grid::{EdgeMode, Grid},
-        rule::Rule,
-        sim::Simulation,
-    },
+    model::{cell::Cell, grid::EdgeMode, rule::Rule, sim::Simulation},
     parser::build_grid,
 };
 use std::{process::ExitCode, thread, time::Duration};

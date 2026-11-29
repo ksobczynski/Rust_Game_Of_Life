@@ -303,3 +303,232 @@ mod tests {
         ));
     }
 }
+#[cfg(test)]
+mod build_grid_tests {
+    use super::*;
+    use crate::games::{
+        brians_brain::BrainCell, game_of_life::LifeCell, langtons_ant::LangtonCell,
+    };
+    use std::path::PathBuf;
+
+    const D: EdgeMode = EdgeMode::Dead;
+
+    // ---------- helpery ----------
+
+    fn pattern(rel: &str) -> PathBuf {
+        Path::new(env!("CARGO_MANIFEST_DIR"))
+            .join("patterns")
+            .join(rel)
+    }
+
+    struct TempFile(PathBuf);
+    impl TempFile {
+        fn new(name: &str, content: &str) -> Self {
+            let p = std::env::temp_dir().join(format!("p1_{}_{name}.txt", std::process::id()));
+            std::fs::write(&p, content).unwrap();
+            TempFile(p)
+        }
+    }
+    impl Drop for TempFile {
+        fn drop(&mut self) {
+            let _ = std::fs::remove_file(&self.0);
+        }
+    }
+
+    fn render<C: Cell>(g: &Grid<C>) -> String {
+        format!("{g}")
+    }
+
+    // ---------- A. walidacja rozmiaru ----------
+
+    #[test]
+    fn zero_width_is_invalid_size() {
+        let r = build_grid::<LifeCell>(None, 0, 5, D, 0.3);
+        assert!(matches!(r, Err(Error::InvalidSize { w: 0, h: 5 })));
+    }
+
+    #[test]
+    fn zero_height_is_invalid_size() {
+        let r = build_grid::<LifeCell>(None, 5, 0, D, 0.3);
+        assert!(matches!(r, Err(Error::InvalidSize { w: 5, h: 0 })));
+    }
+
+    #[test]
+    fn size_checked_before_reading_file() {
+        let r = build_grid::<LifeCell>(Some(Path::new("nie_istnieje.txt")), 0, 5, D, 0.3);
+        assert!(matches!(r, Err(Error::InvalidSize { .. })));
+    }
+
+    // ----------  błędy pliku ----------
+
+    #[test]
+    fn missing_file_is_io_error() {
+        let r = build_grid::<LifeCell>(Some(Path::new("nie_istnieje.txt")), 10, 10, D, 0.3);
+        assert!(matches!(r, Err(Error::Io(_))));
+    }
+
+    #[test]
+    fn pattern_too_wide() {
+        let r = build_grid::<LifeCell>(Some(&pattern("life/life_gosper_gun.txt")), 35, 9, D, 0.0);
+        assert!(matches!(r, Err(Error::NotEnoughSpace)));
+    }
+
+    #[test]
+    fn pattern_too_tall() {
+        let r = build_grid::<LifeCell>(Some(&pattern("life/life_gosper_gun.txt")), 36, 8, D, 0.0);
+        assert!(matches!(r, Err(Error::NotEnoughSpace)));
+    }
+
+    #[test]
+    fn pattern_exact_fit_equals_file() {
+        let path = pattern("life/life_gosper_gun.txt");
+        let g = build_grid::<LifeCell>(Some(&path), 36, 9, D, 0.0).unwrap();
+        let file = std::fs::read_to_string(&path).unwrap();
+        assert_eq!(render(&g).trim_end(), file.trim_end());
+    }
+
+    #[test]
+    fn parse_error_from_file_is_propagated() {
+        let f = TempFile::new("unknown_char", ".x.\n...");
+        let r = build_grid::<LifeCell>(Some(&f.0), 10, 10, D, 0.0);
+        assert!(matches!(
+            r,
+            Err(Error::UnknownChar {
+                c: 'x',
+                col: 2,
+                row: 1
+            })
+        ));
+    }
+
+    #[test]
+    fn different_widths_in_file_is_propagated() {
+        let f = TempFile::new("widths", "...\n..");
+        let r = build_grid::<LifeCell>(Some(&f.0), 10, 10, D, 0.0);
+        assert!(matches!(
+            r,
+            Err(Error::DifferentWidths {
+                w1: 3,
+                w2: 2,
+                line: 2
+            })
+        ));
+    }
+
+    #[test]
+    fn empty_file_is_empty_text() {
+        let f = TempFile::new("empty", "");
+        let r = build_grid::<LifeCell>(Some(&f.0), 10, 10, D, 0.0);
+        assert!(matches!(r, Err(Error::EmptyText)));
+    }
+
+    // ---------- wyśrodkowanie ----------
+
+    #[test]
+    fn glider_centered_even_difference() {
+        let g =
+            build_grid::<LifeCell>(Some(&pattern("life/life_glider.txt")), 7, 7, D, 0.0).unwrap();
+        let expected = "\
+.......
+.......
+...#...
+....#..
+..###..
+.......
+.......
+";
+        assert_eq!(render(&g), expected);
+    }
+
+    #[test]
+    fn glider_centered_odd_difference_rounds_down() {
+        let g =
+            build_grid::<LifeCell>(Some(&pattern("life/life_glider.txt")), 6, 6, D, 0.0).unwrap();
+        let expected = "\
+......
+..#...
+...#..
+.###..
+......
+......
+";
+        assert_eq!(render(&g), expected);
+    }
+
+    #[test]
+    fn rectangular_grid_centering() {
+        let g =
+            build_grid::<BrainCell>(Some(&pattern("brain/brain_block.txt")), 6, 3, D, 0.0).unwrap();
+        assert_eq!(render(&g), "..##..\n..##..\n......\n");
+    }
+
+    #[test]
+    fn pattern_keeps_edge_mode() {
+        let path = pattern("life/life_blinker.txt");
+        let mut dead = build_grid::<LifeCell>(Some(&path), 3, 3, EdgeMode::Dead, 0.0).unwrap();
+        let mut wrap = build_grid::<LifeCell>(Some(&path), 3, 3, EdgeMode::Wrap, 0.0).unwrap();
+        dead.sim_gen(&crate::games::game_of_life::LifeRule);
+        wrap.sim_gen(&crate::games::game_of_life::LifeRule);
+        assert_ne!(render(&dead), render(&wrap));
+    }
+
+    // ---------- wszystkie pliki z patterns/ ----------
+
+    #[test]
+    fn all_life_patterns_load() {
+        for f in [
+            "life/life_blinker.txt",
+            "life/life_glider.txt",
+            "life/life_gosper_gun.txt",
+        ] {
+            assert!(
+                build_grid::<LifeCell>(Some(&pattern(f)), 40, 40, D, 0.0).is_ok(),
+                "{f}"
+            );
+        }
+    }
+
+    #[test]
+    fn brain_pattern_loads() {
+        assert!(
+            build_grid::<BrainCell>(Some(&pattern("brain/brain_block.txt")), 40, 40, D, 0.0)
+                .is_ok()
+        );
+    }
+
+    #[test]
+    fn langton_pattern_loads() {
+        assert!(
+            build_grid::<LangtonCell>(Some(&pattern("langton/ant_single.txt")), 40, 40, D, 0.0)
+                .is_ok()
+        );
+    }
+
+    // ----------  generate_random ----------
+
+    #[test]
+    fn random_has_requested_size() {
+        let g = generate_random::<LifeCell>(7, 3, 0.5, D);
+        assert_eq!((g.width, g.height), (7, 3));
+        let s = render(&g);
+        let lines: Vec<&str> = s.lines().collect();
+        assert_eq!(lines.len(), 3);
+        assert!(lines.iter().all(|l| l.chars().count() == 7));
+    }
+
+    #[test]
+    fn random_p0_is_all_default() {
+        let g = generate_random::<BrainCell>(5, 5, 0.0, D);
+        for y in 0..5 {
+            for x in 0..5 {
+                assert_eq!(*g.read_cell(x, y).unwrap(), BrainCell::default());
+            }
+        }
+    }
+
+    #[test]
+    fn build_without_pattern_is_random_with_size() {
+        let g = build_grid::<LifeCell>(None, 4, 4, D, 0.0).unwrap();
+        assert_eq!(render(&g), "....\n....\n....\n....\n");
+    }
+}

@@ -338,4 +338,95 @@ mod tests {
         assert_eq!(s.lines().count(), 3);
         assert!(s.lines().all(|l| l.chars().count() == 2));
     }
+    // ---------- siatki prostokątne: ----------
+
+    #[test]
+    fn wrap_rectangular_uses_width_for_x_and_height_for_y() {
+        let g = life("#..\n...", EdgeMode::Wrap);
+        assert_eq!(g.get_cell(3, 0), LifeCell::Alive);
+        assert_eq!(g.get_cell(0, 2), LifeCell::Alive);
+        assert_eq!(g.get_cell(-3, -2), LifeCell::Alive);
+        assert_eq!(g.get_cell(2, 0), LifeCell::Dead);
+        assert_eq!(g.get_cell(0, 1), LifeCell::Dead);
+    }
+
+    #[test]
+    fn dead_rectangular_bounds() {
+        let g = life("..#", EdgeMode::Dead);
+        assert_eq!(g.get_cell(2, 0), LifeCell::Alive);
+        assert_eq!(g.get_cell(0, 1), LifeCell::Dead);
+        assert_eq!(g.get_cell(3, 0), LifeCell::Dead);
+    }
+
+    // ---------- komórka jest własnym sąsiadem ----------
+
+    #[test]
+    fn wrap_1x1_every_neighbour_is_the_cell_itself() {
+        let g = life("#", EdgeMode::Wrap);
+        for &(dx, dy) in Neighbourhood::Moore.get_neighbours() {
+            assert_eq!(g.get_cell(dx, dy), LifeCell::Alive, "({dx}, {dy})");
+        }
+    }
+
+    #[test]
+    fn life_1x1_wrap_alive_dies_of_overcrowding() {
+        let mut g = life("#", EdgeMode::Wrap);
+        g.sim_gen(&LifeRule);
+        assert_eq!(format!("{g}"), ".\n");
+    }
+
+    #[test]
+    fn life_1x1_dead_mode_alive_dies_of_loneliness() {
+        let mut g = life("#", EdgeMode::Dead);
+        g.sim_gen(&LifeRule);
+        assert_eq!(format!("{g}"), ".\n");
+    }
+
+    #[test]
+    fn life_2x2_wrap_neighbours_counted_with_repetition() {
+        let mut one = life("#.\n..", EdgeMode::Wrap);
+        one.sim_gen(&LifeRule);
+        assert_eq!(format!("{one}"), "..\n..\n");
+
+        let mut full = life("##\n##", EdgeMode::Wrap);
+        full.sim_gen(&LifeRule);
+        assert_eq!(format!("{full}"), "..\n..\n");
+    }
+
+    #[test]
+    fn langton_ant_on_1x1_torus_comes_back() {
+        use crate::games::langtons_ant::{LangtonCell, LangtonRule};
+        let mut g: Grid<LangtonCell> = text_to_grid("^", EdgeMode::Wrap).unwrap();
+        g.sim_gen(&LangtonRule);
+        assert_eq!(format!("{g}"), "R\n");
+        g.sim_gen(&LangtonRule);
+        assert_eq!(format!("{g}"), "^\n");
+    }
+
+    // ---------- paste ----------
+
+    #[test]
+    fn paste_does_not_wrap_in_wrap_mode() {
+        let mut g = Grid::<LifeCell>::create_board(3, 3, EdgeMode::Wrap);
+        let r = g.paste(&life("##", EdgeMode::Dead), 2, 0);
+        assert!(matches!(r, Err(Error::NotEnoughSpace)));
+        assert_eq!(format!("{g}"), "...\n...\n...\n");
+    }
+
+    // ---------- wymiar 0 ----------
+
+    #[test]
+    #[should_panic(expected = "chunk size must be non-zero")]
+    fn zero_width_display_panics() {
+        let g = Grid::<LifeCell>::create_board(0, 3, EdgeMode::Dead);
+        let _ = format!("{g}");
+    }
+
+    #[test]
+    fn zero_height_is_empty_but_does_not_panic() {
+        let mut g = Grid::<LifeCell>::create_board(3, 0, EdgeMode::Wrap);
+        g.sim_gen(&LifeRule);
+        assert_eq!(format!("{g}"), "");
+        assert!(matches!(g.read_cell(0, 0), Err(Error::OutOfBounds { .. })));
+    }
 }

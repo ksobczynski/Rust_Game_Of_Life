@@ -5,6 +5,10 @@ use crate::model::{
     rule::Rule,
     sim::Simulation,
 };
+use crossterm::style::{
+    Color::{AnsiValue, DarkRed, Magenta, Red},
+    Stylize,
+};
 
 #[derive(Clone, PartialEq, Default, Debug)]
 pub enum BrainCell {
@@ -32,6 +36,13 @@ impl Cell for BrainCell {
     }
     fn posibble_cells() -> &'static [Self] {
         &[BrainCell::On, BrainCell::Off, BrainCell::Dying]
+    }
+    fn get_colored_char(&self) -> crossterm::style::StyledContent<char> {
+        match self {
+            BrainCell::Dying => BrainCell::On.get_char().with(AnsiValue(52)),
+            BrainCell::Off => self.get_char().stylize(),
+            BrainCell::On => self.get_char().with(AnsiValue(196)),
+        }
     }
 }
 

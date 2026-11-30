@@ -1,9 +1,28 @@
 use std::fmt::Debug;
 
+use crate::error::Error;
+use crossterm::style::{StyledContent, Stylize};
+
 pub trait Cell: Clone + PartialEq + Default + Debug + 'static {
     fn get_char(&self) -> char;
     fn from_char(c: char) -> Option<Self>;
     fn posibble_cells() -> &'static [Self];
+    fn get_colored_char(&self) -> StyledContent<char> {
+        self.get_char().stylize()
+    }
+    fn next_state(&self) -> Self {
+        let idx = match Self::posibble_cells().iter().position(|c| c == self) {
+            Some(i) => i,
+            None => return Self::default(),
+        };
+        match Self::posibble_cells()
+            .get((idx + 1) % Self::posibble_cells().len())
+            .cloned()
+        {
+            Some(e) => e,
+            None => Self::default(),
+        }
+    }
 }
 
 #[cfg(test)]

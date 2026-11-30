@@ -1,5 +1,6 @@
 use clap::Parser;
 use p1::{
+    app::App,
     error::Error,
     games::{
         brians_brain::{BrainCell, BrainRule},
@@ -12,6 +13,7 @@ use p1::{
 use std::num::NonZeroUsize;
 use std::{process::ExitCode, thread, time::Duration};
 
+mod tui;
 #[derive(clap::ValueEnum, Clone)]
 enum RuleArg {
     Life,
@@ -58,6 +60,12 @@ struct Args {
     /// Probability of a cell being randomized
     #[arg(short,long, default_value_t = 0.3, value_parser = parse_probability)]
     probability: f64,
+
+    /// Switch to coloured version
+    #[arg(long)]
+    colour: bool,
+    #[arg(long)]
+    tui: bool,
 }
 
 fn parse_probability(s: &str) -> Result<f64, String> {
@@ -81,13 +89,24 @@ fn run<C: Cell, R: Rule<C>>(args: &Args, rule: R) -> Result<(), Error> {
         mode,
         args.probability,
     )?;
+
     let mut sim = Simulation::new(grid, rule);
-    for _ in 0..args.iter {
-        print!("\x1B[2J\x1B[3J\x1B[H");
-        println!("Pokolenie: {}", sim.epochs());
-        println!("{}", sim.grid());
-        sim.step();
-        thread::sleep(Duration::from_millis(args.delay));
+    if args.tui {
+        let mut app = App::new(sim, Duration::from_millis(args.delay));
+        tui::run_tui(&mut app)?;
+    } else {
+        for _ in 0..args.iter {
+            print!("\x1B[2J\x1B[3J\x1B[H");
+            println!("Pokolenie: {}", sim.epochs());
+            if args.colour {
+                println!("{}", sim.grid().colored());
+            } else {
+                println!("{}", sim.grid());
+            }
+
+            sim.step();
+            thread::sleep(Duration::from_millis(args.delay));
+        }
     }
     Ok(())
 }

@@ -107,6 +107,9 @@ impl<C: Cell> Grid<C> {
         }
         std::mem::swap(&mut self.cells, &mut self.buf_cells);
     }
+    pub fn colored(&self) -> ColoredGrid<'_, C> {
+        ColoredGrid { grid: self }
+    }
 }
 
 impl<C: Cell> fmt::Display for Grid<C> {
@@ -114,6 +117,22 @@ impl<C: Cell> fmt::Display for Grid<C> {
         for row in self.cells.chunks_exact(self.width) {
             for cell in row {
                 write!(f, "{}", cell.get_char())?;
+            }
+            writeln!(f)?;
+        }
+        Ok(())
+    }
+}
+
+pub struct ColoredGrid<'a, C: Cell> {
+    grid: &'a Grid<C>,
+}
+
+impl<'a, C: Cell> fmt::Display for ColoredGrid<'a, C> {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        for row in self.grid.cells.chunks_exact(self.grid.width) {
+            for cell in row {
+                write!(f, "{}", cell.get_colored_char())?;
             }
             writeln!(f)?;
         }

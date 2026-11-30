@@ -1,3 +1,8 @@
+use crossterm::style::{
+    Color::{DarkGrey, Grey, Red, Yellow},
+    Stylize,
+};
+
 use crate::model::{
     cell::Cell,
     grid::{EdgeMode, Grid},
@@ -107,6 +112,16 @@ impl Cell for LangtonCell {
             LangtonCell::Ant(Colour::Black, Direction::Right),
             LangtonCell::Ant(Colour::White, Direction::Right),
         ]
+    }
+    fn get_colored_char(&self) -> crossterm::style::StyledContent<char> {
+        match self {
+            LangtonCell::Empty(Colour::Black) => self.get_char().with(DarkGrey),
+            LangtonCell::Empty(Colour::White) => self.get_char().with(DarkGrey),
+            LangtonCell::Ant(Colour::White, _) => self.get_char().with(Yellow),
+            LangtonCell::Ant(Colour::Black, d) => {
+                LangtonCell::Ant(Colour::White, *d).get_char().with(Red)
+            }
+        }
     }
 }
 // mamy kolejność N E S W stąd taka kolejność i tu

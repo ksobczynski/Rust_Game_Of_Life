@@ -24,6 +24,9 @@ impl<C: Cell, R: Rule<C>> Simulation<C, R> {
     pub fn grid(&self) -> &Grid<C> {
         &self.grid
     }
+    pub fn grid_mut(&mut self) -> &mut Grid<C> {
+        &mut self.grid
+    }
     pub fn epochs(&self) -> usize {
         self.epochs
     }

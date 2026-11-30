@@ -1,3 +1,8 @@
+use crossterm::style::{
+    Color::{DarkGrey, Red},
+    Stylize,
+};
+
 use crate::model::{
     cell::Cell,
     grid::{EdgeMode, Grid},
@@ -29,6 +34,12 @@ impl Cell for LifeCell {
     }
     fn posibble_cells() -> &'static [Self] {
         &[LifeCell::Alive, LifeCell::Dead]
+    }
+    fn get_colored_char(&self) -> crossterm::style::StyledContent<char> {
+        match self {
+            LifeCell::Alive => self.get_char().with(Red),
+            LifeCell::Dead => self.get_char().with(DarkGrey),
+        }
     }
 }
 

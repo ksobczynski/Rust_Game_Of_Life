@@ -18,6 +18,8 @@ pub enum Error {
 
     #[error("Invalid grid size: {w}x{h}")]
     InvalidSize { w: usize, h: usize },
+    // #[error("Unexpected Error")]
+    // UnexpectedError,
 }
 
 #[cfg(test)]

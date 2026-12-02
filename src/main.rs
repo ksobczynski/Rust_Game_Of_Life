@@ -1,4 +1,4 @@
-use clap::Parser;
+use clap::{Arg, Parser};
 use p1::{
     app::App,
     error::Error,
@@ -6,6 +6,7 @@ use p1::{
         brians_brain::{BrainCell, BrainRule},
         game_of_life::{LifeCell, LifeRule},
         langtons_ant::{LangtonCell, LangtonRule},
+        wireworld::{WireCell, WireRule},
     },
     model::{cell::Cell, grid::EdgeMode, rule::Rule, sim::Simulation},
     parser::build_grid,
@@ -19,6 +20,7 @@ enum RuleArg {
     Life,
     BriansBrain,
     Langton,
+    Wire,
 }
 #[derive(clap::ValueEnum, Clone)]
 enum EdgeArg {
@@ -117,6 +119,7 @@ fn main() -> ExitCode {
         RuleArg::Life => run::<LifeCell, LifeRule>(&args, LifeRule),
         RuleArg::BriansBrain => run::<BrainCell, BrainRule>(&args, BrainRule),
         RuleArg::Langton => run::<LangtonCell, LangtonRule>(&args, LangtonRule),
+        RuleArg::Wire => run::<WireCell, WireRule>(&args, WireRule),
     };
     match result {
         Ok(()) => ExitCode::SUCCESS,

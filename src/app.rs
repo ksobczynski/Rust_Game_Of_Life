@@ -1,4 +1,4 @@
-use std::{cmp::min, time::Duration};
+use std::time::Duration;
 
 use crate::{
     error::Error,

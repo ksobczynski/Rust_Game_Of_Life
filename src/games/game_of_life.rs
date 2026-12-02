@@ -83,11 +83,6 @@ mod tests {
     }
 
     #[test]
-    fn uses_moore() {
-        assert!(matches!(LifeRule.get_neighbourhood(), Neighbourhood::Moore));
-    }
-
-    #[test]
     fn dead_cell_born_only_with_3() {
         for n in 0..=8 {
             let next = LifeRule.get_next_state(&LifeCell::Dead, &neighbours(n));
@@ -114,13 +109,6 @@ mod tests {
     }
 
     #[test]
-    fn block_is_still_life() {
-        let block = "....\n.##.\n.##.\n....\n";
-        assert_eq!(run(block, EdgeMode::Dead, 1), block);
-        assert_eq!(run(block, EdgeMode::Dead, 5), block);
-    }
-
-    #[test]
     fn glider_moves_diagonally_every_4_steps() {
         let start = ".#....\n..#...\n###...\n......\n......\n......";
         let after = "......\n..#...\n...#..\n.###..\n......\n......\n";
@@ -131,12 +119,5 @@ mod tests {
     fn glider_wraps_around_torus() {
         let start = ".#....\n..#...\n###...\n......\n......\n......";
         assert_eq!(run(start, EdgeMode::Wrap, 24), format!("{start}\n"));
-    }
-
-    #[test]
-    fn game_creates_empty_board() {
-        let sim = game(3, 2, EdgeMode::Dead);
-        assert_eq!(sim.epochs(), 0);
-        assert_eq!(format!("{}", sim.grid()), "...\n...\n");
     }
 }

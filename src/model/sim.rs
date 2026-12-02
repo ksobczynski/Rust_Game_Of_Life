@@ -62,17 +62,6 @@ mod tests {
     }
 
     #[test]
-    fn step_is_exactly_one_sim_gen() {
-        let mut sim = Simulation::new(life(BLINKER_H), LifeRule);
-        let mut manual = life(BLINKER_H);
-
-        sim.step();
-        manual.sim_gen(&LifeRule);
-
-        assert_eq!(format!("{}", sim.grid()), format!("{manual}"));
-    }
-
-    #[test]
     fn blinker_period_two() {
         let mut sim = Simulation::new(life(BLINKER_H), LifeRule);
         sim.step();

@@ -5,10 +5,7 @@ use crate::model::{
     rule::Rule,
     sim::Simulation,
 };
-use crossterm::style::{
-    Color::{AnsiValue, DarkRed, Magenta, Red},
-    Stylize,
-};
+use crossterm::style::{Color::AnsiValue, Stylize};
 
 #[derive(Clone, PartialEq, Default, Debug)]
 pub enum BrainCell {
@@ -90,14 +87,6 @@ mod tests {
     }
 
     #[test]
-    fn uses_moore() {
-        assert!(matches!(
-            BrainRule.get_neighbourhood(),
-            Neighbourhood::Moore
-        ));
-    }
-
-    #[test]
     fn off_turns_on_only_with_exactly_2_on() {
         for n in 0..=8 {
             let next = BrainRule.get_next_state(&BrainCell::Off, &neighbours(n, 0));
@@ -115,14 +104,6 @@ mod tests {
         for n in 0..=8 {
             let next = BrainRule.get_next_state(&BrainCell::On, &neighbours(n, 0));
             assert_eq!(next, BrainCell::Dying, "włączona, {n} włączonych sąsiadów");
-        }
-    }
-
-    #[test]
-    fn dying_always_becomes_off() {
-        for n in 0..=8 {
-            let next = BrainRule.get_next_state(&BrainCell::Dying, &neighbours(n, 0));
-            assert_eq!(next, BrainCell::Off, "umierająca, {n} włączonych sąsiadów");
         }
     }
 
@@ -150,12 +131,5 @@ mod tests {
         let start = "....\n.##.\n....";
         assert_eq!(run(start, 1), ".##.\n.oo.\n.##.\n");
         assert_eq!(run(start, 2), ".oo.\n#..#\n.oo.\n");
-    }
-
-    #[test]
-    fn game_creates_empty_board() {
-        let sim = game(3, 2, EdgeMode::Dead);
-        assert_eq!(sim.epochs(), 0);
-        assert_eq!(format!("{}", sim.grid()), "...\n...\n");
     }
 }

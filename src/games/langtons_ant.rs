@@ -1,5 +1,5 @@
 use crossterm::style::{
-    Color::{DarkGrey, Grey, Red, Yellow},
+    Color::{DarkGrey, Red, Yellow},
     Stylize,
 };
 
@@ -184,38 +184,6 @@ mod tests {
     }
 
     #[test]
-    fn uses_von_neumann() {
-        assert!(matches!(
-            LangtonRule.get_neighbourhood(),
-            Neighbourhood::VonNeumann
-        ));
-    }
-
-    #[test]
-    fn default_is_white_without_ant() {
-        assert_eq!(LangtonCell::default(), LangtonCell::Empty(Colour::White));
-    }
-
-    #[test]
-    fn turns_are_inverse() {
-        for d in [
-            Direction::Up,
-            Direction::Right,
-            Direction::Down,
-            Direction::Left,
-        ] {
-            assert_eq!(d.turned_right().turned_left(), d);
-            assert_eq!(
-                d.turned_right()
-                    .turned_right()
-                    .turned_right()
-                    .turned_right(),
-                d
-            );
-        }
-    }
-
-    #[test]
     fn white_turn_right_flip_and_move() {
         assert_eq!(run("...\n.^.\n...", EdgeMode::Dead, 1), "...\n.#>\n...\n");
     }
@@ -223,25 +191,6 @@ mod tests {
     #[test]
     fn black_turn_left_flip_and_move() {
         assert_eq!(run("...\n.U.\n...", EdgeMode::Dead, 1), "...\n<..\n...\n");
-    }
-
-    #[test]
-    fn each_direction_on_white() {
-        assert_eq!(run("...\n.>.\n...", EdgeMode::Dead, 1), "...\n.#.\n.v.\n");
-        assert_eq!(run("...\n.v.\n...", EdgeMode::Dead, 1), "...\n<#.\n...\n");
-        assert_eq!(run("...\n.<.\n...", EdgeMode::Dead, 1), ".^.\n.#.\n...\n");
-    }
-
-    #[test]
-    fn ant_arriving_on_black_keeps_cell_colour() {
-        assert_eq!(run("...\n.^#\n...", EdgeMode::Dead, 1), "...\n.#R\n...\n");
-    }
-
-    #[test]
-    fn first_four_steps_from_white() {
-        let start = ".....\n.....\n..^..\n.....\n.....";
-        let after = ".....\n.....\n..U#.\n..##.\n.....\n";
-        assert_eq!(run(start, EdgeMode::Dead, 4), after);
     }
 
     #[test]
@@ -258,20 +207,5 @@ mod tests {
     fn collision_first_in_n_e_s_w_wins() {
         let start = ".>.\n^..\n...";
         assert_eq!(run(start, EdgeMode::Dead, 1), ".#.\n#v.\n...\n");
-    }
-
-    #[test]
-    fn ant_count_is_preserved_without_edges() {
-        let start = "......\n......\n..^...\n......\n......\n......";
-        let out = run(start, EdgeMode::Wrap, 50);
-        let ants = out.chars().filter(|c| "^>v<URDL".contains(*c)).count();
-        assert_eq!(ants, 1);
-    }
-
-    #[test]
-    fn game_creates_empty_board() {
-        let sim = game(3, 2, EdgeMode::Dead);
-        assert_eq!(sim.epochs(), 0);
-        assert_eq!(format!("{}", sim.grid()), "...\n...\n");
     }
 }

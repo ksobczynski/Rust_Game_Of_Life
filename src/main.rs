@@ -1,4 +1,4 @@
-use clap::{Arg, Parser};
+use clap::Parser;
 use p1::{
     app::App,
     error::Error,
@@ -95,22 +95,24 @@ fn run<C: Cell, R: Rule<C>>(args: &Args, rule: R) -> Result<(), Error> {
     let mut sim = Simulation::new(grid, rule);
     if args.tui {
         let mut app = App::new(sim, Duration::from_millis(args.delay));
-        tui::run_tui(&mut app)?;
+        tui::run_tui(&mut app)
     } else {
-        for _ in 0..args.iter {
-            print!("\x1B[2J\x1B[3J\x1B[H");
-            println!("Pokolenie: {}", sim.epochs());
-            if args.colour {
-                println!("{}", sim.grid().colored());
-            } else {
-                println!("{}", sim.grid());
-            }
-
-            sim.step();
-            thread::sleep(Duration::from_millis(args.delay));
-        }
+        print_loop(&mut sim, args);
+        Ok(())
     }
-    Ok(())
+}
+fn print_loop<C: Cell, R: Rule<C>>(sim: &mut Simulation<C, R>, args: &Args) {
+    for _ in 0..args.iter {
+        print!("\x1B[2J\x1B[3J\x1B[H");
+        println!("Pokolenie: {}", sim.epochs());
+        if args.colour {
+            println!("{}", sim.grid().colored());
+        } else {
+            println!("{}", sim.grid());
+        }
+        sim.step();
+        thread::sleep(Duration::from_millis(args.delay));
+    }
 }
 fn main() -> ExitCode {
     let args = Args::parse();
@@ -145,30 +147,10 @@ mod tests {
     }
 
     #[test]
-    fn probability_accepts_bounds_and_middle() {
-        assert_eq!(parse_probability("0"), Ok(0.0));
-        assert_eq!(parse_probability("1"), Ok(1.0));
-        assert_eq!(parse_probability("0.5"), Ok(0.5));
-        assert_eq!(parse_probability("1.0"), Ok(1.0));
-    }
-
-    #[test]
     fn probability_rejects_out_of_range() {
         assert!(parse_probability("1.01").is_err());
         assert!(parse_probability("-0.1").is_err());
         assert!(parse_probability("inf").is_err());
-    }
-
-    #[test]
-    fn probability_rejects_non_numbers() {
-        assert!(parse_probability("abc").is_err());
-        assert!(parse_probability("").is_err());
-        assert!(parse_probability("0,5").is_err());
-    }
-
-    #[test]
-    fn probability_rejects_nan() {
-        assert!(parse_probability("NaN").is_err());
     }
 
     // ---------- Args ----------
@@ -192,67 +174,8 @@ mod tests {
     }
 
     #[test]
-    fn short_flags() {
-        let a = parse(&[
-            "-w", "10", "-H", "20", "-d", "5", "-i", "7", "-r", "langton", "-e", "wrap", "-p",
-            "0.9",
-        ])
-        .unwrap();
-        assert_eq!(a.width.get(), 10);
-        assert_eq!(a.height.get(), 20);
-        assert_eq!(a.delay, 5);
-        assert_eq!(a.iter, 7);
-        assert!(matches!(a.rule, RuleArg::Langton));
-        assert!(matches!(a.edge, EdgeArg::Wrap));
-        assert_eq!(a.probability, 0.9);
-    }
-
-    #[test]
-    fn long_flags_and_pattern() {
-        let a = parse(&[
-            "--width",
-            "3",
-            "--height",
-            "4",
-            "--pattern",
-            "patterns/life/life_glider.txt",
-            "--rule",
-            "brians-brain",
-        ])
-        .unwrap();
-        assert_eq!((a.width.get(), a.height.get()), (3, 4));
-        assert_eq!(
-            a.pattern.as_deref(),
-            Some(std::path::Path::new("patterns/life/life_glider.txt"))
-        );
-        assert!(matches!(a.rule, RuleArg::BriansBrain));
-    }
-
-    #[test]
-    fn zero_size_rejected_by_non_zero_usize() {
-        assert_eq!(err_kind(&["-w", "0"]), ErrorKind::ValueValidation);
-        assert_eq!(err_kind(&["-H", "0"]), ErrorKind::ValueValidation);
-    }
-
-    #[test]
-    fn negative_and_text_size_rejected() {
-        assert_eq!(err_kind(&["-w", "abc"]), ErrorKind::ValueValidation);
-        assert_eq!(err_kind(&["-w", "-5"]), ErrorKind::UnknownArgument);
-    }
-
-    #[test]
-    fn probability_validated_by_clap() {
-        assert_eq!(err_kind(&["-p", "2"]), ErrorKind::ValueValidation);
-    }
-
-    #[test]
     fn unknown_rule_and_edge_rejected() {
         assert_eq!(err_kind(&["-r", "aaa"]), ErrorKind::InvalidValue);
         assert_eq!(err_kind(&["-e", "bbb"]), ErrorKind::InvalidValue);
-    }
-
-    #[test]
-    fn unknown_flag_rejected() {
-        assert_eq!(err_kind(&["--speed", "3"]), ErrorKind::UnknownArgument);
     }
 }

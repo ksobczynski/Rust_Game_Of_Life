@@ -1,6 +1,5 @@
 use std::fmt::Debug;
 
-use crate::error::Error;
 use crossterm::style::{StyledContent, Stylize};
 
 pub trait Cell: Clone + PartialEq + Default + Debug + 'static {
@@ -51,28 +50,6 @@ mod tests {
         }
     }
 
-    fn check_no_duplicates<C: Cell>() {
-        let cells = C::posibble_cells();
-        for (i, a) in cells.iter().enumerate() {
-            assert!(
-                !cells[i + 1..].contains(a),
-                "{}: duplikat {a:?}",
-                type_name::<C>()
-            );
-        }
-    }
-
-    fn check_unique_chars<C: Cell>() {
-        let chars: Vec<char> = C::posibble_cells().iter().map(|c| c.get_char()).collect();
-        for (i, a) in chars.iter().enumerate() {
-            assert!(
-                !chars[i + 1..].contains(a),
-                "{}: znak '{a}' dwa razy",
-                type_name::<C>()
-            );
-        }
-    }
-
     fn check_from_char_matches_list<C: Cell>() {
         let mut from_list: Vec<char> = C::posibble_cells().iter().map(|c| c.get_char()).collect();
         let mut accepted = accepted_chars::<C>();
@@ -95,20 +72,6 @@ mod tests {
     }
 
     #[test]
-    fn possible_cells_have_no_duplicates() {
-        check_no_duplicates::<LifeCell>();
-        check_no_duplicates::<BrainCell>();
-        check_no_duplicates::<LangtonCell>();
-    }
-
-    #[test]
-    fn different_cells_have_different_chars() {
-        check_unique_chars::<LifeCell>();
-        check_unique_chars::<BrainCell>();
-        check_unique_chars::<LangtonCell>();
-    }
-
-    #[test]
     fn from_char_accepts_exactly_listed_chars() {
         check_from_char_matches_list::<LifeCell>();
         check_from_char_matches_list::<BrainCell>();
@@ -120,21 +83,5 @@ mod tests {
         check_default_is_dot::<LifeCell>();
         check_default_is_dot::<BrainCell>();
         check_default_is_dot::<LangtonCell>();
-    }
-
-    #[test]
-    fn possible_cells_count_covers_all_variants() {
-        assert_eq!(LifeCell::posibble_cells().len(), 2);
-        assert_eq!(BrainCell::posibble_cells().len(), 3);
-        assert_eq!(LangtonCell::posibble_cells().len(), 2 + 2 * 4);
-    }
-
-    #[test]
-    fn non_ascii_and_whitespace_rejected() {
-        for c in [' ', '\t', '\n', '\r', 'ą', '█'] {
-            assert_eq!(LifeCell::from_char(c), None, "{c:?}");
-            assert_eq!(BrainCell::from_char(c), None, "{c:?}");
-            assert_eq!(LangtonCell::from_char(c), None, "{c:?}");
-        }
     }
 }

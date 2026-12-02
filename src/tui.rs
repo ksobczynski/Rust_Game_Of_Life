@@ -1,6 +1,6 @@
 use crossterm::event::{
     self, Event,
-    KeyCode::{Char, Enter, Left, Right},
+    KeyCode::{self, Char, Enter, Left, Right},
     KeyEventKind,
 };
 use p1::{
@@ -29,39 +29,48 @@ pub fn event_loop<C: Cell, R: Rule<C>>(
     app: &mut App<C, R>,
 ) -> Result<(), Error> {
     while !app.end {
-        let text = grid_to_text(app)?;
-        let status = status_line(app);
-        terminal.draw(|frame| {
-            let [grid_area, status_area] =
-                Layout::vertical([Constraint::Min(0), Constraint::Length(1)]).areas(frame.area());
-            frame.render_widget(Paragraph::new(text), grid_area);
-            frame.render_widget(Paragraph::new(status), status_area);
-        })?;
+        draw(terminal, app)?;
 
         if event::poll(app.delay())? {
             let e = event::read()?;
             if let Event::Key(key) = e
                 && key.kind == KeyEventKind::Press
             {
-                match key.code {
-                    Char('q') => app.end = true,
-                    Char(' ') => app.pause(),
-                    Enter => app.step(),
-                    Right => app.faster(),
-                    Left => app.slower(),
-                    Char('w') => app.cursor_move(0, -1),
-                    Char('s') => app.cursor_move(0, 1),
-                    Char('a') => app.cursor_move(-1, 0),
-                    Char('d') => app.cursor_move(1, 0),
-                    Char('e') => app.switch_cell()?,
-                    _ => {}
-                }
+                handle_key(app, key.code)?;
             }
         } else {
             if !app.paused() {
                 app.step();
             }
         }
+    }
+    Ok(())
+}
+fn draw<C: Cell, R: Rule<C>>(terminal: &mut DefaultTerminal, app: &App<C, R>) -> Result<(), Error> {
+    let text = grid_to_text(app)?;
+    let status = status_line(app);
+    terminal.draw(|frame| {
+        let [grid_area, status_area] =
+            Layout::vertical([Constraint::Min(0), Constraint::Length(1)]).areas(frame.area());
+        frame.render_widget(Paragraph::new(text), grid_area);
+        frame.render_widget(Paragraph::new(status), status_area);
+    })?;
+    Ok(())
+}
+
+fn handle_key<C: Cell, R: Rule<C>>(app: &mut App<C, R>, code: KeyCode) -> Result<(), Error> {
+    match code {
+        Char('q') => app.end = true,
+        Char(' ') => app.pause(),
+        Enter => app.step(),
+        Right => app.faster(),
+        Left => app.slower(),
+        Char('w') => app.cursor_move(0, -1),
+        Char('s') => app.cursor_move(0, 1),
+        Char('a') => app.cursor_move(-1, 0),
+        Char('d') => app.cursor_move(1, 0),
+        Char('e') => app.switch_cell()?,
+        _ => {}
     }
     Ok(())
 }
@@ -85,27 +94,22 @@ pub fn grid_to_text<C: Cell, R: Rule<C>>(app: &App<C, R>) -> Result<Text<'static
     Ok(Text::from(v))
 }
 
-fn status_line<C: Cell, R: Rule<C>>(app: &App<C, R>) -> Line<'static> {
-    let state = if app.paused() {
-        Span::styled(
-            " PAUZA ",
-            Style::default()
-                .fg(Color::Black)
-                .bg(Color::Yellow)
-                .add_modifier(Modifier::BOLD),
-        )
+fn state_badge(paused: bool) -> Span<'static> {
+    let (label, bg) = if paused {
+        (" PAUZA ", Color::Yellow)
     } else {
-        Span::styled(
-            " DZIAŁA ",
-            Style::default()
-                .fg(Color::Black)
-                .bg(Color::Green)
-                .add_modifier(Modifier::BOLD),
-        )
+        (" DZIAŁA ", Color::Green)
     };
+    let style = Style::default()
+        .fg(Color::Black)
+        .bg(bg)
+        .add_modifier(Modifier::BOLD);
+    Span::styled(label, style)
+}
 
+fn status_line<C: Cell, R: Rule<C>>(app: &App<C, R>) -> Line<'static> {
     Line::from(vec![
-        state,
+        state_badge(app.paused()),
         Span::raw(format!(
             " pokolenie: {} | tempo: x{:.2} ({} ms) ",
             app.sim.epochs(),

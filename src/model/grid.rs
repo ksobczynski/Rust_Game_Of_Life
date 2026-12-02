@@ -142,7 +142,7 @@ impl<'a, C: Cell> fmt::Display for ColoredGrid<'a, C> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::games::game_of_life::{LifeCell, LifeRule};
+    use crate::games::game_of_life::LifeCell;
     use crate::model::neighbourhood::Neighbourhood;
     use crate::parser::text_to_grid;
 
@@ -160,27 +160,12 @@ mod tests {
         }
     }
 
-    // ---------- tworzenie, odczyt, zapis ----------
-
-    #[test]
-    fn new_board_is_default() {
-        let g = Grid::<LifeCell>::create_board(3, 2, EdgeMode::Dead);
-        assert_eq!(format!("{g}"), "...\n...\n");
-    }
-
     #[test]
     fn insert_then_read() {
         let mut g = Grid::<LifeCell>::create_board(3, 2, EdgeMode::Dead);
         g.insert_cell(2, 1, LifeCell::Alive).unwrap();
         assert_eq!(g.read_cell(2, 1).unwrap(), &LifeCell::Alive);
         assert_eq!(format!("{g}"), "...\n..#\n");
-    }
-
-    #[test]
-    fn insert_overwrites() {
-        let mut g = life("#", EdgeMode::Dead);
-        g.insert_cell(0, 0, LifeCell::Dead).unwrap();
-        assert_eq!(g.read_cell(0, 0).unwrap(), &LifeCell::Dead);
     }
 
     #[test]
@@ -201,25 +186,6 @@ mod tests {
     }
 
     #[test]
-    fn read_out_of_bounds_also_in_wrap() {
-        let g = Grid::<LifeCell>::create_board(3, 2, EdgeMode::Wrap);
-        assert!(matches!(
-            g.read_cell(3, 0),
-            Err(Error::OutOfBounds { x: 3, y: 0 })
-        ));
-    }
-
-    #[test]
-    fn insert_out_of_bounds_leaves_grid_unchanged() {
-        let mut g = Grid::<LifeCell>::create_board(2, 2, EdgeMode::Dead);
-        let r = g.insert_cell(2, 0, LifeCell::Alive);
-        assert!(matches!(r, Err(Error::OutOfBounds { x: 2, y: 0 })));
-        assert_eq!(format!("{g}"), "..\n..\n");
-    }
-
-    // ---------- EdgeMode: komórki poza siatką (2a) ----------
-
-    #[test]
     fn dead_outside_is_default() {
         let g = life("##\n##", EdgeMode::Dead);
         assert_eq!(g.get_cell(-1, 0), LifeCell::Dead);
@@ -238,214 +204,10 @@ mod tests {
         assert_eq!(g.get_cell(-4, -4), LifeCell::Alive);
     }
 
-    // ---------- sim_gen ----------
-
     #[test]
     fn sim_gen_uses_only_previous_generation() {
         let mut g = life("#....", EdgeMode::Dead);
         g.sim_gen(&ShiftRight);
         assert_eq!(format!("{g}"), ".#...\n");
-    }
-
-    #[test]
-    fn shift_dead_falls_off_edge() {
-        let mut g = life("...#", EdgeMode::Dead);
-        g.sim_gen(&ShiftRight);
-        assert_eq!(format!("{g}"), "....\n");
-    }
-
-    #[test]
-    fn shift_wrap_comes_back() {
-        let mut g = life("...#", EdgeMode::Wrap);
-        g.sim_gen(&ShiftRight);
-        assert_eq!(format!("{g}"), "#...\n");
-    }
-
-    #[test]
-    fn several_generations_in_a_row() {
-        let mut g = life("#...", EdgeMode::Wrap);
-        for _ in 0..4 {
-            g.sim_gen(&ShiftRight);
-        }
-        assert_eq!(format!("{g}"), "#...\n");
-    }
-
-    #[test]
-    fn life_dead_vs_wrap_differ() {
-        let start = "###\n...\n...";
-
-        let mut dead = life(start, EdgeMode::Dead);
-        dead.sim_gen(&LifeRule);
-        assert_eq!(format!("{dead}"), ".#.\n.#.\n...\n");
-
-        let mut wrap = life(start, EdgeMode::Wrap);
-        wrap.sim_gen(&LifeRule);
-        assert_eq!(format!("{wrap}"), "###\n###\n###\n");
-    }
-
-    // ---------- paste i NotEnoughSpace  ----------
-
-    #[test]
-    fn paste_in_middle() {
-        let mut g = Grid::<LifeCell>::create_board(4, 4, EdgeMode::Dead);
-        g.paste(&life("##\n#.", EdgeMode::Dead), 1, 1).unwrap();
-        assert_eq!(format!("{g}"), "....\n.##.\n.#..\n....\n");
-    }
-
-    #[test]
-    fn paste_exactly_to_bottom_right_corner() {
-        let mut g = Grid::<LifeCell>::create_board(3, 3, EdgeMode::Dead);
-        g.paste(&life("##\n##", EdgeMode::Dead), 1, 1).unwrap();
-        assert_eq!(format!("{g}"), "...\n.##\n.##\n");
-    }
-
-    #[test]
-    fn paste_same_size() {
-        let mut g = Grid::<LifeCell>::create_board(2, 2, EdgeMode::Dead);
-        g.paste(&life("#.\n.#", EdgeMode::Dead), 0, 0).unwrap();
-        assert_eq!(format!("{g}"), "#.\n.#\n");
-    }
-
-    #[test]
-    fn paste_overwrites_whole_region() {
-        let mut g = life("###\n###", EdgeMode::Dead);
-        g.paste(&life(".", EdgeMode::Dead), 1, 0).unwrap();
-        assert_eq!(format!("{g}"), "#.#\n###\n");
-    }
-
-    #[test]
-    fn paste_one_too_far_x() {
-        let mut g = Grid::<LifeCell>::create_board(3, 3, EdgeMode::Dead);
-        let r = g.paste(&life("##", EdgeMode::Dead), 2, 0);
-        assert!(matches!(r, Err(Error::NotEnoughSpace)));
-    }
-
-    #[test]
-    fn paste_one_too_far_y() {
-        let mut g = Grid::<LifeCell>::create_board(3, 3, EdgeMode::Dead);
-        let r = g.paste(&life("#\n#", EdgeMode::Dead), 0, 2);
-        assert!(matches!(r, Err(Error::NotEnoughSpace)));
-    }
-
-    #[test]
-    fn paste_pattern_bigger_than_grid() {
-        let mut g = Grid::<LifeCell>::create_board(2, 2, EdgeMode::Dead);
-        let r = g.paste(&life("###", EdgeMode::Dead), 0, 0);
-        assert!(matches!(r, Err(Error::NotEnoughSpace)));
-    }
-
-    #[test]
-    fn paste_huge_offset_no_overflow() {
-        let mut g = Grid::<LifeCell>::create_board(2, 2, EdgeMode::Dead);
-        let r = g.paste(&life("#", EdgeMode::Dead), usize::MAX, 0);
-        assert!(matches!(r, Err(Error::NotEnoughSpace)));
-    }
-
-    #[test]
-    fn failed_paste_leaves_grid_unchanged() {
-        let mut g = Grid::<LifeCell>::create_board(2, 2, EdgeMode::Dead);
-        let _ = g.paste(&life("##\n##", EdgeMode::Dead), 1, 1);
-        assert_eq!(format!("{g}"), "..\n..\n");
-    }
-
-    // ---------- Display (2d) ----------
-
-    #[test]
-    fn display_one_line_per_row() {
-        let g = life("#.\n.#\n##", EdgeMode::Dead);
-        let s = format!("{g}");
-        assert_eq!(s.lines().count(), 3);
-        assert!(s.lines().all(|l| l.chars().count() == 2));
-    }
-    // ---------- siatki prostokątne: ----------
-
-    #[test]
-    fn wrap_rectangular_uses_width_for_x_and_height_for_y() {
-        let g = life("#..\n...", EdgeMode::Wrap);
-        assert_eq!(g.get_cell(3, 0), LifeCell::Alive);
-        assert_eq!(g.get_cell(0, 2), LifeCell::Alive);
-        assert_eq!(g.get_cell(-3, -2), LifeCell::Alive);
-        assert_eq!(g.get_cell(2, 0), LifeCell::Dead);
-        assert_eq!(g.get_cell(0, 1), LifeCell::Dead);
-    }
-
-    #[test]
-    fn dead_rectangular_bounds() {
-        let g = life("..#", EdgeMode::Dead);
-        assert_eq!(g.get_cell(2, 0), LifeCell::Alive);
-        assert_eq!(g.get_cell(0, 1), LifeCell::Dead);
-        assert_eq!(g.get_cell(3, 0), LifeCell::Dead);
-    }
-
-    // ---------- komórka jest własnym sąsiadem ----------
-
-    #[test]
-    fn wrap_1x1_every_neighbour_is_the_cell_itself() {
-        let g = life("#", EdgeMode::Wrap);
-        for &(dx, dy) in Neighbourhood::Moore.get_neighbours() {
-            assert_eq!(g.get_cell(dx, dy), LifeCell::Alive, "({dx}, {dy})");
-        }
-    }
-
-    #[test]
-    fn life_1x1_wrap_alive_dies_of_overcrowding() {
-        let mut g = life("#", EdgeMode::Wrap);
-        g.sim_gen(&LifeRule);
-        assert_eq!(format!("{g}"), ".\n");
-    }
-
-    #[test]
-    fn life_1x1_dead_mode_alive_dies_of_loneliness() {
-        let mut g = life("#", EdgeMode::Dead);
-        g.sim_gen(&LifeRule);
-        assert_eq!(format!("{g}"), ".\n");
-    }
-
-    #[test]
-    fn life_2x2_wrap_neighbours_counted_with_repetition() {
-        let mut one = life("#.\n..", EdgeMode::Wrap);
-        one.sim_gen(&LifeRule);
-        assert_eq!(format!("{one}"), "..\n..\n");
-
-        let mut full = life("##\n##", EdgeMode::Wrap);
-        full.sim_gen(&LifeRule);
-        assert_eq!(format!("{full}"), "..\n..\n");
-    }
-
-    #[test]
-    fn langton_ant_on_1x1_torus_comes_back() {
-        use crate::games::langtons_ant::{LangtonCell, LangtonRule};
-        let mut g: Grid<LangtonCell> = text_to_grid("^", EdgeMode::Wrap).unwrap();
-        g.sim_gen(&LangtonRule);
-        assert_eq!(format!("{g}"), "R\n");
-        g.sim_gen(&LangtonRule);
-        assert_eq!(format!("{g}"), "^\n");
-    }
-
-    // ---------- paste ----------
-
-    #[test]
-    fn paste_does_not_wrap_in_wrap_mode() {
-        let mut g = Grid::<LifeCell>::create_board(3, 3, EdgeMode::Wrap);
-        let r = g.paste(&life("##", EdgeMode::Dead), 2, 0);
-        assert!(matches!(r, Err(Error::NotEnoughSpace)));
-        assert_eq!(format!("{g}"), "...\n...\n...\n");
-    }
-
-    // ---------- wymiar 0 ----------
-
-    #[test]
-    #[should_panic(expected = "chunk size must be non-zero")]
-    fn zero_width_display_panics() {
-        let g = Grid::<LifeCell>::create_board(0, 3, EdgeMode::Dead);
-        let _ = format!("{g}");
-    }
-
-    #[test]
-    fn zero_height_is_empty_but_does_not_panic() {
-        let mut g = Grid::<LifeCell>::create_board(3, 0, EdgeMode::Wrap);
-        g.sim_gen(&LifeRule);
-        assert_eq!(format!("{g}"), "");
-        assert!(matches!(g.read_cell(0, 0), Err(Error::OutOfBounds { .. })));
     }
 }

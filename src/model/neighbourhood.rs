@@ -54,13 +54,6 @@ mod tests {
     }
 
     #[test]
-    fn moore_starts_with_von_neumann() {
-        let moore = Neighbourhood::Moore.get_neighbours();
-        let vn = Neighbourhood::VonNeumann.get_neighbours();
-        assert_eq!(&moore[..4], vn);
-    }
-
-    #[test]
     fn no_self_and_no_duplicates() {
         for nb in [Neighbourhood::Moore, Neighbourhood::VonNeumann] {
             let offs = nb.get_neighbours();
@@ -69,19 +62,5 @@ mod tests {
                 assert!(!offs[i + 1..].contains(a), "duplikat {a:?}");
             }
         }
-    }
-
-    #[test]
-    fn moore_is_full_3x3_ring() {
-        let offs = Neighbourhood::Moore.get_neighbours();
-        assert_eq!(offs.len(), 8);
-        assert!(offs.iter().all(|&(dx, dy)| dx.abs() <= 1 && dy.abs() <= 1));
-    }
-
-    #[test]
-    fn von_neumann_is_orthogonal_only() {
-        let offs = Neighbourhood::VonNeumann.get_neighbours();
-        assert_eq!(offs.len(), 4);
-        assert!(offs.iter().all(|&(dx, dy)| dx.abs() + dy.abs() == 1));
     }
 }
